@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Smart Exhibition System</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#eef2f6;color:#172b40;font:15px system-ui,"Malgun Gothic",sans-serif}main{max-width:1100px;margin:auto;padding:28px 20px}header{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:20px}h1{margin:5px 0;font-size:29px}h2{font-size:17px;margin:0 0 13px}.eyebrow{font-size:12px;font-weight:700;letter-spacing:2px;color:#57718b}small{color:#52677b}.panel{background:white;border:1px solid #dae2eb;border-radius:14px;padding:18px;box-shadow:0 3px 12px #16324a08}.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:14px 0}.buttons{display:flex;gap:8px;flex-wrap:wrap}button,select,input{font:inherit;border:1px solid #bdcbd8;border-radius:8px;padding:10px 14px;background:white;color:#16324a}button{cursor:pointer;font-weight:600}button:hover:not(:disabled){background:#e0eaf5}button:disabled,input:disabled,select:disabled{opacity:.45;cursor:not-allowed}.primary{background:#1759a5;color:white;border-color:#1759a5}.primary:hover:not(:disabled){background:#124780}.danger{background:#a92b36;color:white;border-color:#a92b36}.danger:hover:not(:disabled){background:#8e202a}.connection{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.connection span{margin-left:auto;font-weight:600}#state[data-ready="true"]{color:#08784b}.alert{border-left:4px solid #d69e39;background:#fff7e5;padding:12px;border-radius:8px;overflow-wrap:anywhere}.terminal{background:#152333;color:#d9e4ee;border-radius:10px;height:270px;overflow:auto;padding:14px;font:13px/1.65 Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}.tx{color:#8bc8ff}.warn{color:#ffb5a5}.sys{color:#ffe08b}.toolbar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}form{display:flex;gap:8px;margin-top:12px}form input{flex:1;min-width:0}.lighting{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.lighting input[type=color]{padding:3px;width:50px;height:40px}.lighting input[type=range]{padding:0;width:120px}.lighting label{font-size:13px}#support{color:#a92b36;margin:10px 0 0}footer{margin-top:14px;font-size:12px;color:#52677b}@media(max-width:650px){main{padding:16px 10px}.grid{grid-template-columns:1fr}h1{font-size:23px}.connection span{margin-left:0}}
+</style>
+</head>
+<body><main>
+<header><div><div class="eyebrow">ARDUINO UNO R3 / USB UART</div><h1>스마트 전시 시스템</h1><small>Smart Exhibition System · PC Controller</small></div></header>
+<section class="panel"><div class="connection"><label for="baud">통신 속도</label><select id="baud"><option>115200</option><option>9600</option></select><button id="connect" class="primary">USB 연결</button><button id="disconnect" disabled>연결 해제</button><span id="state" role="status">● 연결 안 됨</span></div><p id="support" hidden></p></section>
+<div class="grid">
+<section class="panel"><h2>운영 모드</h2><div class="buttons"><button data-cmd="AUTO">AUTO</button><button data-cmd="MANUAL">MANUAL</button></div><p><small>자동 제어 / PC 수동 제어</small></p></section>
+<section class="panel"><h2>전시 장치 · 수동 제어</h2><div class="buttons"><button data-cmd="OPEN">문 열기</button><button data-cmd="CLOSE">문 닫기</button><button data-cmd="MOTOR ON">회전판 ON</button><button data-cmd="MOTOR OFF">회전판 OFF</button></div><p><small>회전 속도는 기존 가변저항으로 조절</small></p></section>
+<section class="panel"><h2>보안 및 경보</h2><div class="buttons"><button class="danger" data-cmd="ALARM OFF">경보 해제</button><button data-cmd="STATUS">상태 조회</button></div><p class="alert" id="alarm" role="status">최근 보안 메시지: 없음</p><small>경보 해제 가능 여부는 아두이노가 판단합니다.</small></section>
+<section class="panel"><h2>상태 보고</h2><div class="buttons"><button data-cmd="REPORT ON">자동 보고 ON</button><button data-cmd="REPORT OFF">자동 보고 OFF</button><button data-cmd="HELP">명령 목록</button></div><p><small>센서값 및 장치 상태는 아래 수신 로그에 표시됩니다.</small></p></section>
+</div>
+<section class="panel"><div class="toolbar"><h2 style="margin:0">UART 송수신 로그</h2><button id="clear">로그 지우기</button></div><div id="log" class="terminal" role="log" aria-live="off"></div><form id="commandForm"><input id="command" placeholder="직접 입력 (예: STATUS)" autocomplete="off" maxlength="128" disabled><button id="send" class="primary" disabled>전송</button></form></section>
+<footer>115200 bps · 8N1 · LF(\n) / Chrome 또는 Edge · 기존 시리얼 모니터를 종료하고 연결하세요.</footer>
+</main>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+let port = null, reader = null, readTask = null, closing = false, ready = false, busy = false;
+let pending = "", writeQueue = Promise.resolve();
+const encoder = new TextEncoder();
+function log(kind,message){
+  const line=document.createElement("div");
+  line.className=kind==="TX"?"tx":kind==="SYS"?"sys":kind==="WARN"?"warn":"";
+  line.textContent="["+new Date().toLocaleTimeString("ko-KR")+"] "+kind+" | "+message;
+  $("log").append(line);
+  while($("log").children.length>1500) $("log").firstChild.remove();
+  $("log").scrollTop=$("log").scrollHeight;
+}
+function update(){
+  $("connect").disabled=busy||!!port||!("serial" in navigator);
+  $("disconnect").disabled=busy||!port;
+  $("baud").disabled=busy||!!port;
+  document.querySelectorAll("[data-cmd],#command,#send").forEach(el=>el.disabled=!ready||closing);
+  $("state").textContent=ready?"● 연결됨":port?"● 초기화 / 연결 해제 중":busy?"● 연결 중":"● 연결 안 됨";
+  $("state").dataset.ready=String(ready);
+}
+function receive(chunk){
+  pending+=chunk;
+  const lines=pending.split("\n"); pending=lines.pop();
+  for(const raw of lines){
+    const line=raw.trim(); if(!line)continue;
+    const alarm=/^\[(ALARM|WARN)\]/i.test(line);
+    log(alarm?"WARN":"RX",line);
+    if(alarm||/alarm|theft/i.test(line)) $("alarm").textContent="최근 보안 메시지: "+line;
+  }
+  if(pending.length>65536){pending="";log("SYS","종료 문자 없는 데이터 폐기");}
+}
+async function readLoop(active){
+  const decoder=new TextDecoder();
+  try{
+    reader=active.readable.getReader();
+    while(!closing){
+      const {value,done}=await reader.read();
+      if(done)break;
+      if(value)receive(decoder.decode(value,{stream:true}));
+    }
+    receive(decoder.decode());
+  }catch(err){if(!closing)log("SYS","수신 오류: "+err.message);}
+  finally{
+    if(reader){reader.releaseLock();reader=null;}
+    if(!closing&&port===active) setTimeout(()=>disconnect(),0);
+  }
+}
+async function connect(){
+  if(busy||port)return;
+  busy=true;update();
+  let candidate;
+  try{
+    candidate=await navigator.serial.requestPort();
+    await candidate.open({baudRate:Number($("baud").value),dataBits:8,stopBits:1,parity:"none",flowControl:"none"});
+    port=candidate;pending="";closing=false;
+    $("alarm").textContent="최근 보안 메시지: 없음";
+    log("SYS","USB 연결 / "+$("baud").value+" bps");
+    readTask=readLoop(candidate);
+    await new Promise(resolve=>setTimeout(resolve,2500));
+    if(port===candidate&&!closing){ready=true;log("SYS","명령 전송 준비 완료");}
+  }catch(err){log("SYS",err.name==="NotFoundError"?"포트 선택 취소":"연결 실패: "+err.message);}
+  finally{busy=false;update();}
+}
+async function disconnect(){
+  if(!port||closing)return;
+  closing=true;ready=false;update();
+  const active=port;
+  try{
+    if(reader)await reader.cancel().catch(()=>{});
+    if(readTask)await readTask;
+    await writeQueue.catch(()=>{});
+    await active.close();
+  }catch(err){log("SYS","연결 해제: "+err.message);}
+  finally{port=null;readTask=null;closing=false;pending="";log("SYS","연결 해제");update();}
+}
+function send(command){
+  command=command.trim();
+  if(!ready||!port||!command)return false;
+  if(!/^[\x20-\x7e]+$/.test(command)){log("SYS","영문 ASCII 한 줄 명령만 입력하세요.");return false;}
+  const active=port;
+  writeQueue=writeQueue.then(async()=>{
+    if(!ready||closing||port!==active)return;
+    const writer=active.writable.getWriter();
+    try{await writer.write(encoder.encode(command+"\n"));log("TX",command);}
+    finally{writer.releaseLock();}
+  }).catch(err=>{log("SYS","전송 실패: "+err.message);});
+  return true;
+}
+$("connect").addEventListener("click",connect);
+$("disconnect").addEventListener("click",disconnect);
+$("clear").addEventListener("click",()=>$("log").replaceChildren());
+document.querySelectorAll("[data-cmd]").forEach(btn=>btn.addEventListener("click",()=>send(btn.dataset.cmd)));
+$("commandForm").addEventListener("submit",event=>{event.preventDefault();if(send($("command").value))$("command").value="";});
+if("serial" in navigator){
+  navigator.serial.addEventListener("disconnect",event=>{if(event.target===port||event.port===port)disconnect();});
+}else{
+  $("support").hidden=false;
+  $("support").textContent="Web Serial 사용 불가: Chrome/Edge에서 파일을 열거나 localhost/HTTPS 환경을 사용하세요.";
+}
+update();
+log("SYS","USB 연결 버튼을 눌러 아두이노 포트를 선택하세요.");
+</script></body></html>

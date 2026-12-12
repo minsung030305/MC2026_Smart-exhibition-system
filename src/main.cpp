@@ -1680,19 +1680,16 @@ void processCommand(char* cmd) {
     // 도난 의심 경보 해제
     // ----------------------------------------------
 
-    else if (strcmp(cmd, "RESET ALARM") == 0) {
+    else if (strcmp(cmd, "ALARM OFF") == 0) {
 
         if (securityState != SECURITY_ALARM) {
 
-            Serial.println(
-                F("[INFO] No active alarm")
-            );
-
+            Serial.println(F("[INFO] No active alarm"));
             return;
         }
 
-        if (systemMode == MANUAL_MODE &&
-            distanceCm >= WARNING_DISTANCE) {
+        // AUTO, MANUAL 모드 모두 경보 해제 가능
+        if (distanceCm >= WARNING_DISTANCE) {
 
             securityState = SECURITY_NORMAL;
 
@@ -1700,22 +1697,24 @@ void processCommand(char* cmd) {
             resetVisitor();
 
             manualMotor = false;
-            motorInhibit = true;
             rotationPaused = false;
 
             stopMotor();
-
             noTone(BUZZER_PIN);
 
-            Serial.println(F("[OK] ALARM RESET"));
-        }
-        else {
+        // AUTO 모드에서는 자동 전시 재개 허용
+        // MANUAL 모드에서는 별도 MOTOR ON 명령 필요
+        motorInhibit = (systemMode == MANUAL_MODE);
 
-            Serial.println(
-                F("[DENIED] Check mode or distance")
-            );
-        }
+        Serial.println(F("[OK] ALARM OFF"));
     }
+    else {
+
+        Serial.println(
+            F("[DENIED] Check distance")
+        );
+    }
+}
 
     // ----------------------------------------------
     // 자동 상태 출력 ON
