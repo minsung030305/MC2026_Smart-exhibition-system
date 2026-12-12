@@ -8,6 +8,7 @@
 *{box-sizing:border-box}body{margin:0;background:#eef2f6;color:#172b40;font:15px system-ui,"Malgun Gothic",sans-serif}main{max-width:1100px;margin:auto;padding:28px 20px}header{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:20px}h1{margin:5px 0;font-size:29px}h2{font-size:17px;margin:0 0 13px}.eyebrow{font-size:12px;font-weight:700;letter-spacing:2px;color:#57718b}small{color:#52677b}.panel{background:white;border:1px solid #dae2eb;border-radius:14px;padding:18px;box-shadow:0 3px 12px #16324a08}.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:14px 0}.buttons{display:flex;gap:8px;flex-wrap:wrap}button,select,input{font:inherit;border:1px solid #bdcbd8;border-radius:8px;padding:10px 14px;background:white;color:#16324a}button{cursor:pointer;font-weight:600}button:hover:not(:disabled){background:#e0eaf5}button:disabled,input:disabled,select:disabled{opacity:.45;cursor:not-allowed}.primary{background:#1759a5;color:white;border-color:#1759a5}.primary:hover:not(:disabled){background:#124780}.danger{background:#a92b36;color:white;border-color:#a92b36}.danger:hover:not(:disabled){background:#8e202a}.connection{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.connection span{margin-left:auto;font-weight:600}#state[data-ready="true"]{color:#08784b}.alert{border-left:4px solid #d69e39;background:#fff7e5;padding:12px;border-radius:8px;overflow-wrap:anywhere}.terminal{background:#152333;color:#d9e4ee;border-radius:10px;height:270px;overflow:auto;padding:14px;font:13px/1.65 Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}.tx{color:#8bc8ff}.warn{color:#ffb5a5}.sys{color:#ffe08b}.toolbar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}form{display:flex;gap:8px;margin-top:12px}form input{flex:1;min-width:0}.lighting{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.lighting input[type=color]{padding:3px;width:50px;height:40px}.lighting input[type=range]{padding:0;width:120px}.lighting label{font-size:13px}#support{color:#a92b36;margin:10px 0 0}footer{margin-top:14px;font-size:12px;color:#52677b}@media(max-width:650px){main{padding:16px 10px}.grid{grid-template-columns:1fr}h1{font-size:23px}.connection span{margin-left:0}}
 .rgb-panel{margin:0 0 14px}.light-grid{display:grid;grid-template-columns:1fr 1fr;gap:24px}.light-grid h3{font-size:14px;margin:0 0 10px}.range-row{display:grid;grid-template-columns:30px minmax(80px,1fr) 42px;gap:10px;align-items:center;margin:9px 0}.range-row input{width:100%;padding:0;accent-color:#1759a5}.range-row output{text-align:right;font-variant-numeric:tabular-nums}.range-row .red{accent-color:#d33}.range-row .green{accent-color:#198449}.range-row .blue{accent-color:#2468d5}.preview-line{display:flex;align-items:center;gap:12px;margin:12px 0}.preview-line input{width:58px;height:40px;padding:3px}.swatch{width:64px;height:40px;border:1px solid #bdcbd8;border-radius:8px}.light-grid p{margin:10px 0}@media(max-width:650px){.light-grid{grid-template-columns:1fr}}
 .fire-status{margin:12px 0;padding:12px;border:1px solid #cbd5e1;border-radius:8px;background:#f1f5f9;color:#475569;font-weight:700}.fire-status[data-fire="0"]{background:#e7f7ed;border-color:#86cba1;color:#17613a}.fire-status[data-fire="1"]{background:#fee2e2;border-color:#f87171;color:#a91b24}.fire-status small{display:block;margin-top:4px;font-weight:400;color:inherit}
+#commandError{margin:8px 0 0;color:#a92b36;font-weight:600;overflow-wrap:anywhere}
 </style>
 </head>
 <body><main>
@@ -42,7 +43,7 @@
 </div>
 <p><small>미리보기는 PC에서 선택한 값이며 실제 조명 상태는 아두이노의 응답과 경보 우선순위에 따릅니다.</small></p>
 </section>
-<section class="panel"><div class="toolbar"><h2 style="margin:0">UART 송수신 로그</h2><button id="clear">로그 지우기</button></div><div id="log" class="terminal" role="log" aria-live="off"></div><form id="commandForm"><input id="command" placeholder="직접 입력 (예: STATUS)" autocomplete="off" maxlength="128" disabled><button id="send" class="primary" disabled>전송</button></form></section>
+<section class="panel"><div class="toolbar"><h2 style="margin:0">UART 송수신 로그</h2><button id="clear">로그 지우기</button></div><div id="log" class="terminal" role="log" aria-live="off"></div><form id="commandForm"><input id="command" placeholder="직접 입력 (예: STATUS)" autocomplete="off" disabled><button id="send" class="primary" disabled>전송</button></form><p id="commandError" role="alert" hidden></p><small>명령 오류는 아래 입력 안내 및 송수신 로그에 표시됩니다.</small></section>
 <footer>115200 bps · 8N1 · LF(\n) / Chrome 또는 Edge · 기존 시리얼 모니터를 종료하고 연결하세요.</footer>
 </main>
 <script>
@@ -84,9 +85,11 @@ function receive(chunk){
       log(value===1?"WARN":"RX",line);
       continue;
     }
-    const alarm=/^\[(ALARM|WARN)\]/i.test(line);
-    log(alarm?"WARN":"RX",line);
-    if(alarm||/alarm|theft/i.test(line)) $("alarm").textContent="최근 보안 메시지: "+line;
+    const rejected=/^\[(ERROR|DENIED)\]/i.test(line);
+    const alarm=/^\[(?:ALARM|WARN(?:ING)?(?: \d+)?)\]/i.test(line);
+    log(rejected||alarm?"WARN":"RX",line);
+    if(rejected) showCommandError("아두이노 응답: "+line);
+    if(alarm||(!rejected&&/alarm|theft/i.test(line))) $("alarm").textContent="최근 보안 메시지: "+line;
   }
   if(pending.length>65536){pending="";log("SYS","종료 문자 없는 데이터 폐기");}
 }
@@ -113,7 +116,7 @@ async function connect(){
   try{
     candidate=await navigator.serial.requestPort();
     await candidate.open({baudRate:Number($("baud").value),dataBits:8,stopBits:1,parity:"none",flowControl:"none"});
-    port=candidate;pending="";closing=false;showFire(null);
+    port=candidate;pending="";closing=false;showFire(null);showCommandError();
     $("alarm").textContent="최근 보안 메시지: 없음";
     log("SYS","USB 연결 / "+$("baud").value+" bps");
     readTask=readLoop(candidate);
@@ -134,17 +137,61 @@ async function disconnect(){
   }catch(err){log("SYS","연결 해제: "+err.message);}
   finally{port=null;readTask=null;closing=false;pending="";log("SYS","연결 해제");update();}
 }
-function send(command){
-  command=command.trim();
-  if(!ready||!port||!command)return false;
-  if(!/^[\x20-\x7e]+$/.test(command)){log("SYS","영문 ASCII 한 줄 명령만 입력하세요.");return false;}
-  const active=port;
+const fixedCommands=new Set([
+  "AUTO","MANUAL","OPEN","CLOSE","MOTOR ON","MOTOR OFF",
+  "COLOR DEFAULT","COLOR MANUAL","BRIGHT AUTO","BRIGHT MANUAL",
+  "ALARM OFF","REPORT ON","REPORT OFF","STATUS","HELP"
+]);
+function validateCommand(raw){
+  const fail=error=>({ok:false,error});
+  if(typeof raw!=="string"||/[^\x20-\x7e]/.test(raw))
+    return fail("영문 ASCII 한 줄 명령만 입력하세요.");
+  const command=raw.replace(/^ +| +$/g,"").replace(/ +/g," ").toUpperCase();
+  if(!command) return fail("명령어를 입력하세요.");
+  // 아두이노는 마지막 공백도 수신 버퍼에 저장한 후 제거한다.
+  const buffered=raw.replace(/^ +/,"").replace(/ +/g," ");
+  if(buffered.length>63) return fail("명령어는 공백 정리 후 최대 63자입니다.");
+  if(fixedCommands.has(command)) return {ok:true,command};
+  const [name,...args]=command.split(" ");
+  if(name==="RGB"||name==="BRIGHT"){
+    const count=name==="RGB"?3:1;
+    const usage=name==="RGB"?"RGB r g b":"BRIGHT 0~255";
+    if(args.length!==count) return fail("사용법: "+usage);
+    if(args.some(v=>/^-\d+$/.test(v))) return fail(name+" 값은 0~255입니다.");
+    if(args.some(v=>!/^\d+$/.test(v))) return fail("정수만 입력하세요. 사용법: "+usage);
+    if(args.some(v=>Number(v)>255)) return fail(name+" 값은 0~255입니다.");
+    return {ok:true,command};
+  }
+  return fail("알 수 없는 명령어입니다. HELP로 명령 목록을 확인하세요.");
+}
+function showCommandError(message=""){
+  $("commandError").textContent=message;
+  $("commandError").hidden=!message;
+}
+function send(raw){
+  const result=validateCommand(raw);
+  if(!result.ok){
+    showCommandError(result.error);
+    log("WARN","전송 차단: "+result.error);
+    return false;
+  }
+  if(!ready||!port||closing){
+    showCommandError("USB 연결 후 명령을 전송하세요.");
+    log("WARN","전송 차단: USB 연결 안 됨");
+    return false;
+  }
+  showCommandError();
+  const command=result.command, active=port;
   writeQueue=writeQueue.then(async()=>{
-    if(!ready||closing||port!==active)return;
+    if(!ready||closing||port!==active) throw new Error("USB 연결이 해제되었습니다.");
     const writer=active.writable.getWriter();
     try{await writer.write(encoder.encode(command+"\n"));log("TX",command);}
     finally{writer.releaseLock();}
-  }).catch(err=>{log("SYS","전송 실패: "+err.message);});
+  }).catch(err=>{
+    const message="전송 실패: "+err.message;
+    showCommandError(message);
+    log("WARN",message);
+  });
   return true;
 }
 // RGB 색상 선택기와 세 슬라이더를 동기화한다.
@@ -175,6 +222,7 @@ $("connect").addEventListener("click",connect);
 $("disconnect").addEventListener("click",disconnect);
 $("clear").addEventListener("click",()=>$("log").replaceChildren());
 document.querySelectorAll("[data-cmd]").forEach(btn=>btn.addEventListener("click",()=>send(btn.dataset.cmd)));
+$("command").addEventListener("input",()=>showCommandError());
 $("commandForm").addEventListener("submit",event=>{event.preventDefault();if(send($("command").value))$("command").value="";});
 if("serial" in navigator){
   navigator.serial.addEventListener("disconnect",event=>{if(event.target===port||event.port===port)disconnect();});

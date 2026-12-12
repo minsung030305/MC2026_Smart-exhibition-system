@@ -52,9 +52,9 @@ const uint8_t RELAY_OFF = LOW;
 const float DETECT_DISTANCE  = 40.0;
 const float WARNING_DISTANCE = 10.0;
 
-const unsigned long DETECT_TIME  = 2000; // 2초 연속 감지
-const unsigned long ABSENT_TIME  = 4000; // 4초 연속 미감지
-const unsigned long WARNING_TIME = 3000; // 2차 접근 경보
+const unsigned long DETECT_TIME  = 2000;
+const unsigned long ABSENT_TIME  = 4000;
+const unsigned long WARNING_TIME = 3000;
 
 const unsigned long ULTRASONIC_INTERVAL = 100;
 const unsigned long DHT_INTERVAL        = 2000;
@@ -70,7 +70,7 @@ const float TEMP_MAX = 30.0;
 const float HUMI_MIN = 30.0;
 const float HUMI_MAX = 70.0;
 
-// 고온 기반 화재 의심 경보
+// 고온 기반 화재 의심 경보 (교육용)
 const float FIRE_TEMP = 50.0;
 const float FIRE_RESET_TEMP = 40.0;
 const unsigned long ENV_BEEP_INTERVAL = 3000;
@@ -215,6 +215,7 @@ bool autoReport = false;
 char serialBuffer[64];
 uint8_t serialIndex = 0;
 bool serialOverflow = false;
+bool serialInvalid = false;
 
 // 초음파 인터럽트 변수
 volatile unsigned long echoRiseTime = 0;
@@ -1470,10 +1471,27 @@ void printHelp() {
 // 32. UART 명령어 처리
 // ==================================================
 
-void processCommand(char* cmd) {
+enum ArgResult { ARG_OK, ARG_FORMAT, ARG_RANGE };
 
-    int r, g, b, value;
-    char extra;
+// 0~255인 십진수만 허용. AVR의 16비트 int 오버플로 방지.
+ArgResult parseByteArgs(const char* p, uint8_t* values, uint8_t count) {
+    for (uint8_t i = 0; i < count; i++) {
+        if (*p != ' ') return ARG_FORMAT;
+        while (*p == ' ') p++;
+        if (*p == '-') return ARG_RANGE;
+        if (*p < '0' || *p > '9') return ARG_FORMAT;
+
+        uint16_t value = 0;
+        while (*p >= '0' && *p <= '9') {
+            value = value * 10 + (*p++ - '0');
+            if (value > 255) return ARG_RANGE;
+        }
+        values[i] = (uint8_t)value;
+    }
+    return *p == '\0' ? ARG_OK : ARG_FORMAT;
+}
+
+void processCommand(char* cmd) {
 
     // ----------------------------------------------
     // 자동 전시 모드
@@ -1653,25 +1671,23 @@ void processCommand(char* cmd) {
     // RGB 직접 설정
     // ----------------------------------------------
 
-    else if (sscanf(
-        cmd, "RGB %d %d %d %c",
-        &r, &g, &b, &extra
-    ) == 3) {
+    else if (strcmp(cmd, "RGB") == 0 ||
+             strncmp(cmd, "RGB ", 4) == 0) {
 
-        if (r < 0 || r > 255 ||
-            g < 0 || g > 255 ||
-            b < 0 || b > 255) {
+        uint8_t rgb[3];
+        ArgResult result = parseByteArgs(cmd + 3, rgb, 3);
 
-            Serial.println(
-                F("[ERROR] RGB range: 0~255")
-            );
-
+        if (result != ARG_OK) {
+            if (result == ARG_RANGE)
+                Serial.println(F("[ERROR] RGB range: 0~255"));
+            else
+                Serial.println(F("[ERROR] Usage: RGB r g b"));
             return;
         }
 
-        redValue = r;
-        greenValue = g;
-        blueValue = b;
+        redValue = rgb[0];
+        greenValue = rgb[1];
+        blueValue = rgb[2];
 
         manualColor = true;
 
@@ -1708,17 +1724,17 @@ void processCommand(char* cmd) {
     // 밝기 직접 설정
     // ----------------------------------------------
 
-    else if (sscanf(
-        cmd, "BRIGHT %d %c",
-        &value, &extra
-    ) == 1) {
+    else if (strcmp(cmd, "BRIGHT") == 0 ||
+             strncmp(cmd, "BRIGHT ", 7) == 0) {
 
-        if (value < 0 || value > 255) {
+        uint8_t value;
+        ArgResult result = parseByteArgs(cmd + 6, &value, 1);
 
-            Serial.println(
-                F("[ERROR] Brightness range: 0~255")
-            );
-
+        if (result != ARG_OK) {
+            if (result == ARG_RANGE)
+                Serial.println(F("[ERROR] Brightness range: 0~255"));
+            else
+                Serial.println(F("[ERROR] Usage: BRIGHT 0~255"));
             return;
         }
 
@@ -1850,82 +1866,66 @@ void updateUART() {
 
     // 한 번의 loop에서 처리할 문자 수 제한
     uint8_t processed = 0;
-
-    while (Serial.available() > 0 &&
-           processed < 32) {
-
+    while (Serial.available() > 0 && processed < 32) {
         processed++;
+        int c = Serial.read();
 
-        char c = Serial.read();
-
-        // CR, LF, CRLF 처리
+        // CR, LF, CRLF: 오류가 난 줄은 실행하지 않고 다음 줄부터 복구
         if (c == '\r' || c == '\n') {
-
             if (serialOverflow) {
-
-                Serial.println(
-                    F("[ERROR] Command too long")
-                );
+                Serial.println(F("[ERROR] Command too long"));
             }
-            else if (serialIndex > 0) {
-
-                // 문자열 끝 공백 제거
+            else if (serialInvalid) {
+                Serial.println(F("[ERROR] Invalid character"));
+            }
+            else {
                 while (serialIndex > 0 &&
                        serialBuffer[serialIndex - 1] == ' ') {
-
                     serialIndex--;
                 }
-
                 serialBuffer[serialIndex] = '\0';
 
                 if (serialIndex > 0) {
-
                     Serial.print(F("[RX] "));
                     Serial.println(serialBuffer);
-
                     processCommand(serialBuffer);
                 }
             }
 
             serialIndex = 0;
             serialOverflow = false;
+            serialInvalid = false;
+            continue;
         }
 
-        // 백스페이스 및 Delete 처리
-        else if (c == '\b' || c == 127) {
+        // 오류 이후에는 줄바꿈까지 모두 폐기
+        if (serialOverflow || serialInvalid) continue;
 
-            if (!serialOverflow && serialIndex > 0) {
-                serialIndex--;
-            }
+        // 백스페이스 및 Delete 편집 지원
+        if (c == '\b' || c == 127) {
+            if (serialIndex > 0) serialIndex--;
+            continue;
         }
 
-        // 출력 가능한 ASCII 문자만 수신
-        else if (c >= 32 &&
-                 c <= 126 &&
-                 !serialOverflow) {
+        // 허용되지 않는 문자를 조용히 삭제하지 않고 전체 명령 거부
+        if (c < 32 || c > 126) {
+            serialInvalid = true;
+            continue;
+        }
 
-            // 시작 공백 및 연속 공백 제거
-            if (c == ' ' &&
-                (serialIndex == 0 ||
-                 serialBuffer[serialIndex - 1] == ' ')) {
+        // 시작 공백 및 연속 공백 제거
+        if (c == ' ' &&
+            (serialIndex == 0 || serialBuffer[serialIndex - 1] == ' ')) {
+            continue;
+        }
 
-                continue;
-            }
+        if (c >= 'a' && c <= 'z') c -= 32;
 
-            // 소문자를 대문자로 변환
-            if (c >= 'a' && c <= 'z') {
-
-                c -= 32;
-            }
-
-            if (serialIndex < sizeof(serialBuffer) - 1) {
-
-                serialBuffer[serialIndex++] = c;
-            }
-            else {
-
-                serialOverflow = true;
-            }
+        if (serialIndex < sizeof(serialBuffer) - 1) {
+            serialBuffer[serialIndex++] = (char)c;
+        }
+        else {
+            serialOverflow = true;
         }
     }
 }
