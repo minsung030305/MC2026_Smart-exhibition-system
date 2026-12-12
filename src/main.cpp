@@ -1042,14 +1042,23 @@ void setup() {
     digitalWrite(LED_PIN, LOW);
     noTone(BUZZER_PIN);
 
-    // 두 서보모터 초기화
-    servo1.attach(SERVO1_PIN);
-    servo2.attach(SERVO2_PIN);
+    // 서보 신호선 초기화
+    digitalWrite(SERVO1_PIN, LOW);
+    digitalWrite(SERVO2_PIN, LOW);
+
+    pinMode(SERVO1_PIN, OUTPUT);
+    pinMode(SERVO2_PIN, OUTPUT);
 
     doorPosition = 0;
     doorTarget = 0;
 
-    setDoorPosition(0);
+    // attach 전에 초기 각도 지정
+    servo1.write(SERVO1_CLOSE);
+    servo2.write(SERVO2_CLOSE);
+
+    // 서보 제어 시작
+    servo1.attach(SERVO1_PIN);
+    servo2.attach(SERVO2_PIN);
 
     // NeoPixel 초기화
     ring.begin();
@@ -1095,7 +1104,7 @@ void loop() {
     updateSwitch();
     updateSecurity();
 
-    updateDoor();
+    updateDoor(); 
     updateMotor();
     updateNeoPixel();
     updateBuzzer();
@@ -1107,5 +1116,88 @@ void loop() {
 
         printStatus();
     }
+}
+#endif
+
+
+#if 0
+//dc모터 테스트 코드
+#include <Arduino.h>
+
+const int AIN1 = 4;
+const int PWMA = 5;
+const int AIN2 = 6;
+const int RELAY = 7;
+const int STBY = A0;
+
+const int SERVO1 = 8;
+const int SERVO2 = 9;
+
+void setup() {
+    Serial.begin(115200);
+
+    // 서보모터 제어 신호 차단
+    pinMode(SERVO1, OUTPUT);
+    pinMode(SERVO2, OUTPUT);
+
+    digitalWrite(SERVO1, LOW);
+    digitalWrite(SERVO2, LOW);
+
+    // DC 모터 초기화
+    pinMode(AIN1, OUTPUT);
+    pinMode(AIN2, OUTPUT);
+    pinMode(PWMA, OUTPUT);
+    pinMode(RELAY, OUTPUT);
+    pinMode(STBY, OUTPUT);
+
+    analogWrite(PWMA, 0);
+    digitalWrite(STBY, LOW);
+
+    // 릴레이 ON
+    digitalWrite(RELAY, HIGH);
+    delay(200);
+
+    // DC 모터 회전
+    digitalWrite(AIN1, HIGH);
+    digitalWrite(AIN2, LOW);
+    digitalWrite(STBY, HIGH);
+
+    analogWrite(PWMA, 255);
+
+    Serial.println("DC Motor ON");
+}
+
+void loop() {
+}
+#endif
+
+#if 0
+//서보 테스트 코드
+#include <Arduino.h>
+#include <Servo.h>
+
+Servo servo1;
+Servo servo2;
+
+void setup() {
+    servo1.attach(8);
+    servo2.attach(9);
+
+    servo1.write(90);
+    servo2.write(90);
+
+    delay(1000);
+}
+
+void loop() {
+    servo1.write(70);
+    servo2.write(110);
+
+    delay(2000);
+
+    servo1.write(110);
+    servo2.write(70);
+
+    delay(2000);
 }
 #endif
