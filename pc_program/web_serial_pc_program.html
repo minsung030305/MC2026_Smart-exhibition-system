@@ -3,20 +3,44 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Smart Exhibition System</title>
+<title>Web Serial PC Program | Smart Exhibition System</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#eef2f6;color:#172b40;font:15px system-ui,"Malgun Gothic",sans-serif}main{max-width:1100px;margin:auto;padding:28px 20px}header{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:20px}h1{margin:5px 0;font-size:29px}h2{font-size:17px;margin:0 0 13px}.eyebrow{font-size:12px;font-weight:700;letter-spacing:2px;color:#57718b}small{color:#52677b}.panel{background:white;border:1px solid #dae2eb;border-radius:14px;padding:18px;box-shadow:0 3px 12px #16324a08}.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:14px 0}.buttons{display:flex;gap:8px;flex-wrap:wrap}button,select,input{font:inherit;border:1px solid #bdcbd8;border-radius:8px;padding:10px 14px;background:white;color:#16324a}button{cursor:pointer;font-weight:600}button:hover:not(:disabled){background:#e0eaf5}button:disabled,input:disabled,select:disabled{opacity:.45;cursor:not-allowed}.primary{background:#1759a5;color:white;border-color:#1759a5}.primary:hover:not(:disabled){background:#124780}.danger{background:#a92b36;color:white;border-color:#a92b36}.danger:hover:not(:disabled){background:#8e202a}.connection{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.connection span{margin-left:auto;font-weight:600}#state[data-ready="true"]{color:#08784b}.alert{border-left:4px solid #d69e39;background:#fff7e5;padding:12px;border-radius:8px;overflow-wrap:anywhere}.terminal{background:#152333;color:#d9e4ee;border-radius:10px;height:270px;overflow:auto;padding:14px;font:13px/1.65 Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}.tx{color:#8bc8ff}.warn{color:#ffb5a5}.sys{color:#ffe08b}.toolbar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}form{display:flex;gap:8px;margin-top:12px}form input{flex:1;min-width:0}.lighting{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.lighting input[type=color]{padding:3px;width:50px;height:40px}.lighting input[type=range]{padding:0;width:120px}.lighting label{font-size:13px}#support{color:#a92b36;margin:10px 0 0}footer{margin-top:14px;font-size:12px;color:#52677b}@media(max-width:650px){main{padding:16px 10px}.grid{grid-template-columns:1fr}h1{font-size:23px}.connection span{margin-left:0}}
+.rgb-panel{margin:0 0 14px}.light-grid{display:grid;grid-template-columns:1fr 1fr;gap:24px}.light-grid h3{font-size:14px;margin:0 0 10px}.range-row{display:grid;grid-template-columns:30px minmax(80px,1fr) 42px;gap:10px;align-items:center;margin:9px 0}.range-row input{width:100%;padding:0;accent-color:#1759a5}.range-row output{text-align:right;font-variant-numeric:tabular-nums}.range-row .red{accent-color:#d33}.range-row .green{accent-color:#198449}.range-row .blue{accent-color:#2468d5}.preview-line{display:flex;align-items:center;gap:12px;margin:12px 0}.preview-line input{width:58px;height:40px;padding:3px}.swatch{width:64px;height:40px;border:1px solid #bdcbd8;border-radius:8px}.light-grid p{margin:10px 0}@media(max-width:650px){.light-grid{grid-template-columns:1fr}}
 </style>
 </head>
 <body><main>
-<header><div><div class="eyebrow">ARDUINO UNO R3 / USB UART</div><h1>스마트 전시 시스템</h1><small>Smart Exhibition System · PC Controller</small></div></header>
+<header><div><div class="eyebrow">ARDUINO UNO R3 / USB UART</div><h1>스마트 전시 시스템</h1><small>Smart Exhibition System · Web Serial PC Program</small></div></header>
 <section class="panel"><div class="connection"><label for="baud">통신 속도</label><select id="baud"><option>115200</option><option>9600</option></select><button id="connect" class="primary">USB 연결</button><button id="disconnect" disabled>연결 해제</button><span id="state" role="status">● 연결 안 됨</span></div><p id="support" hidden></p></section>
 <div class="grid">
-<section class="panel"><h2>운영 모드</h2><div class="buttons"><button data-cmd="AUTO">AUTO</button><button data-cmd="MANUAL">MANUAL</button></div><p><small>자동 제어 / PC 수동 제어</small></p></section>
-<section class="panel"><h2>전시 장치 · 수동 제어</h2><div class="buttons"><button data-cmd="OPEN">문 열기</button><button data-cmd="CLOSE">문 닫기</button><button data-cmd="MOTOR ON">회전판 ON</button><button data-cmd="MOTOR OFF">회전판 OFF</button></div><p><small>회전 속도는 기존 가변저항으로 조절</small></p></section>
+<section class="panel"><h2>운영 모드</h2><div class="buttons"><button data-cmd="AUTO">자동 모드 (AUTO)</button><button data-cmd="MANUAL">관리 모드 (MANUAL)</button></div><p><small>자동 운영 / 관리자 수동 제어</small></p></section>
+<section class="panel"><h2>전시 장치 · 관리 모드</h2><div class="buttons"><button data-cmd="OPEN">문 열기</button><button data-cmd="CLOSE">문 닫기</button><button data-cmd="MOTOR ON">회전판 ON</button><button data-cmd="MOTOR OFF">회전판 OFF</button></div><p><small>회전 속도는 기존 가변저항으로 조절</small></p></section>
 <section class="panel"><h2>보안 및 경보</h2><div class="buttons"><button class="danger" data-cmd="ALARM OFF">경보 해제</button><button data-cmd="STATUS">상태 조회</button></div><p class="alert" id="alarm" role="status">최근 보안 메시지: 없음</p><small>경보 해제 가능 여부는 아두이노가 판단합니다.</small></section>
 <section class="panel"><h2>상태 보고</h2><div class="buttons"><button data-cmd="REPORT ON">자동 보고 ON</button><button data-cmd="REPORT OFF">자동 보고 OFF</button><button data-cmd="HELP">명령 목록</button></div><p><small>센서값 및 장치 상태는 아래 수신 로그에 표시됩니다.</small></p></section>
 </div>
+<section class="panel rgb-panel">
+<h2>NeoPixel RGB 조명 제어</h2>
+<div class="light-grid">
+<div>
+<h3>색상 모드</h3>
+<div class="buttons"><button data-cmd="COLOR DEFAULT">기본 색상</button><button data-cmd="COLOR MANUAL">수동 색상</button></div>
+<div class="preview-line"><label for="colorPicker">색상 선택</label><input id="colorPicker" type="color" value="#ffdeac" data-light><span id="rgbHex">#FFDEAC</span></div>
+<div class="range-row"><label for="red">R</label><input class="red" id="red" type="range" min="0" max="255" value="255" data-light><output id="redValue" for="red">255</output></div>
+<div class="range-row"><label for="green">G</label><input class="green" id="green" type="range" min="0" max="255" value="222" data-light><output id="greenValue" for="green">222</output></div>
+<div class="range-row"><label for="blue">B</label><input class="blue" id="blue" type="range" min="0" max="255" value="172" data-light><output id="blueValue" for="blue">172</output></div>
+<button id="applyRGB" class="primary" data-light>RGB 적용</button>
+</div>
+<div>
+<h3>밝기 모드</h3>
+<div class="buttons"><button data-cmd="BRIGHT AUTO">자동 밝기</button><button data-cmd="BRIGHT MANUAL">수동 밝기</button></div>
+<div class="range-row"><label for="brightness">밝기</label><input id="brightness" type="range" min="0" max="255" value="128" data-light><output id="brightnessValue" for="brightness">128</output></div>
+<div class="preview-line"><div id="swatch" class="swatch"></div><small>선택한 색상·밝기 미리보기</small></div>
+<button id="applyBrightness" class="primary" data-light>밝기 적용</button>
+<p><small>자동 밝기: 조도센서 기반 / 수동 밝기: 0~255</small></p>
+</div>
+</div>
+<p><small>미리보기는 PC에서 선택한 값이며 실제 조명 상태는 아두이노의 응답과 경보 우선순위에 따릅니다.</small></p>
+</section>
 <section class="panel"><div class="toolbar"><h2 style="margin:0">UART 송수신 로그</h2><button id="clear">로그 지우기</button></div><div id="log" class="terminal" role="log" aria-live="off"></div><form id="commandForm"><input id="command" placeholder="직접 입력 (예: STATUS)" autocomplete="off" maxlength="128" disabled><button id="send" class="primary" disabled>전송</button></form></section>
 <footer>115200 bps · 8N1 · LF(\n) / Chrome 또는 Edge · 기존 시리얼 모니터를 종료하고 연결하세요.</footer>
 </main>
@@ -38,7 +62,7 @@ function update(){
   $("connect").disabled=busy||!!port||!("serial" in navigator);
   $("disconnect").disabled=busy||!port;
   $("baud").disabled=busy||!!port;
-  document.querySelectorAll("[data-cmd],#command,#send").forEach(el=>el.disabled=!ready||closing);
+  document.querySelectorAll("[data-cmd],[data-light],#command,#send").forEach(el=>el.disabled=!ready||closing);
   $("state").textContent=ready?"● 연결됨":port?"● 초기화 / 연결 해제 중":busy?"● 연결 중":"● 연결 안 됨";
   $("state").dataset.ready=String(ready);
 }
@@ -110,6 +134,30 @@ function send(command){
   }).catch(err=>{log("SYS","전송 실패: "+err.message);});
   return true;
 }
+// RGB 색상 선택기와 세 슬라이더를 동기화한다.
+const channels=["red","green","blue"];
+function rgbValues(){return channels.map(id=>Number($(id).value));}
+function updateLighting(){
+  const rgb=rgbValues();
+  channels.forEach((id,i)=>$(id+"Value").textContent=rgb[i]);
+  const hex="#"+rgb.map(v=>v.toString(16).padStart(2,"0")).join("");
+  $("colorPicker").value=hex;
+  $("rgbHex").textContent=hex.toUpperCase();
+  const brightness=Number($("brightness").value);
+  $("brightnessValue").textContent=brightness;
+  $("swatch").style.backgroundColor="rgb("+rgb.map(v=>Math.round(v*brightness/255)).join(",")+")";
+}
+channels.forEach(id=>$(id).addEventListener("input",updateLighting));
+$("brightness").addEventListener("input",updateLighting);
+$("colorPicker").addEventListener("input",()=>{
+  const hex=$("colorPicker").value;
+  channels.forEach((id,i)=>$(id).value=parseInt(hex.slice(1+i*2,3+i*2),16));
+  updateLighting();
+});
+$("applyRGB").addEventListener("click",()=>send("RGB "+rgbValues().join(" ")));
+$("applyBrightness").addEventListener("click",()=>send("BRIGHT "+$("brightness").value));
+updateLighting();
+
 $("connect").addEventListener("click",connect);
 $("disconnect").addEventListener("click",disconnect);
 $("clear").addEventListener("click",()=>$("log").replaceChildren());
