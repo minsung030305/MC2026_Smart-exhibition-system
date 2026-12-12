@@ -49,12 +49,12 @@ const uint8_t RELAY_OFF = LOW;
 // 2. 동작 기준
 // ==================================================
 
-const float DETECT_DISTANCE  = 50.0;
+const float DETECT_DISTANCE  = 40.0;
 const float WARNING_DISTANCE = 10.0;
 
-const unsigned long DETECT_TIME  = 3000;
-const unsigned long ABSENT_TIME  = 5000;
-const unsigned long WARNING_TIME = 3000;
+const unsigned long DETECT_TIME  = 2000; // 2초 연속 감지
+const unsigned long ABSENT_TIME  = 4000; // 4초 연속 미감지
+const unsigned long WARNING_TIME = 3000; // 2차 접근 경보
 
 const unsigned long ULTRASONIC_INTERVAL = 100;
 const unsigned long DHT_INTERVAL        = 2000;
@@ -70,7 +70,7 @@ const float TEMP_MAX = 30.0;
 const float HUMI_MIN = 30.0;
 const float HUMI_MAX = 70.0;
 
-// 고온 기반 화재 의심 경보 (교육용)
+// 고온 기반 화재 의심 경보
 const float FIRE_TEMP = 50.0;
 const float FIRE_RESET_TEMP = 40.0;
 const unsigned long ENV_BEEP_INTERVAL = 3000;
