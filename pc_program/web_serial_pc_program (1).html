@@ -7,6 +7,7 @@
 <style>
 *{box-sizing:border-box}body{margin:0;background:#eef2f6;color:#172b40;font:15px system-ui,"Malgun Gothic",sans-serif}main{max-width:1100px;margin:auto;padding:28px 20px}header{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:20px}h1{margin:5px 0;font-size:29px}h2{font-size:17px;margin:0 0 13px}.eyebrow{font-size:12px;font-weight:700;letter-spacing:2px;color:#57718b}small{color:#52677b}.panel{background:white;border:1px solid #dae2eb;border-radius:14px;padding:18px;box-shadow:0 3px 12px #16324a08}.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:14px 0}.buttons{display:flex;gap:8px;flex-wrap:wrap}button,select,input{font:inherit;border:1px solid #bdcbd8;border-radius:8px;padding:10px 14px;background:white;color:#16324a}button{cursor:pointer;font-weight:600}button:hover:not(:disabled){background:#e0eaf5}button:disabled,input:disabled,select:disabled{opacity:.45;cursor:not-allowed}.primary{background:#1759a5;color:white;border-color:#1759a5}.primary:hover:not(:disabled){background:#124780}.danger{background:#a92b36;color:white;border-color:#a92b36}.danger:hover:not(:disabled){background:#8e202a}.connection{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.connection span{margin-left:auto;font-weight:600}#state[data-ready="true"]{color:#08784b}.alert{border-left:4px solid #d69e39;background:#fff7e5;padding:12px;border-radius:8px;overflow-wrap:anywhere}.terminal{background:#152333;color:#d9e4ee;border-radius:10px;height:270px;overflow:auto;padding:14px;font:13px/1.65 Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}.tx{color:#8bc8ff}.warn{color:#ffb5a5}.sys{color:#ffe08b}.toolbar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}form{display:flex;gap:8px;margin-top:12px}form input{flex:1;min-width:0}.lighting{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.lighting input[type=color]{padding:3px;width:50px;height:40px}.lighting input[type=range]{padding:0;width:120px}.lighting label{font-size:13px}#support{color:#a92b36;margin:10px 0 0}footer{margin-top:14px;font-size:12px;color:#52677b}@media(max-width:650px){main{padding:16px 10px}.grid{grid-template-columns:1fr}h1{font-size:23px}.connection span{margin-left:0}}
 .rgb-panel{margin:0 0 14px}.light-grid{display:grid;grid-template-columns:1fr 1fr;gap:24px}.light-grid h3{font-size:14px;margin:0 0 10px}.range-row{display:grid;grid-template-columns:30px minmax(80px,1fr) 42px;gap:10px;align-items:center;margin:9px 0}.range-row input{width:100%;padding:0;accent-color:#1759a5}.range-row output{text-align:right;font-variant-numeric:tabular-nums}.range-row .red{accent-color:#d33}.range-row .green{accent-color:#198449}.range-row .blue{accent-color:#2468d5}.preview-line{display:flex;align-items:center;gap:12px;margin:12px 0}.preview-line input{width:58px;height:40px;padding:3px}.swatch{width:64px;height:40px;border:1px solid #bdcbd8;border-radius:8px}.light-grid p{margin:10px 0}@media(max-width:650px){.light-grid{grid-template-columns:1fr}}
+.fire-status{margin:12px 0;padding:12px;border:1px solid #cbd5e1;border-radius:8px;background:#f1f5f9;color:#475569;font-weight:700}.fire-status[data-fire="0"]{background:#e7f7ed;border-color:#86cba1;color:#17613a}.fire-status[data-fire="1"]{background:#fee2e2;border-color:#f87171;color:#a91b24}.fire-status small{display:block;margin-top:4px;font-weight:400;color:inherit}
 </style>
 </head>
 <body><main>
@@ -15,7 +16,7 @@
 <div class="grid">
 <section class="panel"><h2>운영 모드</h2><div class="buttons"><button data-cmd="AUTO">자동 모드 (AUTO)</button><button data-cmd="MANUAL">관리 모드 (MANUAL)</button></div><p><small>자동 운영 / 관리자 수동 제어</small></p></section>
 <section class="panel"><h2>전시 장치 · 관리 모드</h2><div class="buttons"><button data-cmd="OPEN">문 열기</button><button data-cmd="CLOSE">문 닫기</button><button data-cmd="MOTOR ON">회전판 ON</button><button data-cmd="MOTOR OFF">회전판 OFF</button></div><p><small>회전 속도는 기존 가변저항으로 조절</small></p></section>
-<section class="panel"><h2>보안 및 경보</h2><div class="buttons"><button class="danger" data-cmd="ALARM OFF">경보 해제</button><button data-cmd="STATUS">상태 조회</button></div><p class="alert" id="alarm" role="status">최근 보안 메시지: 없음</p><small>경보 해제 가능 여부는 아두이노가 판단합니다.</small></section>
+<section class="panel"><h2>보안 및 경보</h2><div class="buttons"><button class="danger" data-cmd="ALARM OFF">경보 해제</button><button data-cmd="STATUS">상태 조회</button></div><div id="fireStatus" class="fire-status" data-fire="unknown" role="status" aria-live="polite"><span id="fireLabel">화재 의심 경보 · 상태 미확인</span><small id="fireDetail">STATUS 또는 자동 보고 수신 대기</small></div><p class="alert" id="alarm" role="status">최근 보안 메시지: 없음</p><small>경보 해제 가능 여부는 아두이노가 판단합니다.</small></section>
 <section class="panel"><h2>상태 보고</h2><div class="buttons"><button data-cmd="REPORT ON">자동 보고 ON</button><button data-cmd="REPORT OFF">자동 보고 OFF</button><button data-cmd="HELP">명령 목록</button></div><p><small>센서값 및 장치 상태는 아래 수신 로그에 표시됩니다.</small></p></section>
 </div>
 <section class="panel rgb-panel">
@@ -66,11 +67,23 @@ function update(){
   $("state").textContent=ready?"● 연결됨":port?"● 초기화 / 연결 해제 중":busy?"● 연결 중":"● 연결 안 됨";
   $("state").dataset.ready=String(ready);
 }
+function showFire(value){
+  $("fireStatus").dataset.fire=value===null?"unknown":String(value);
+  $("fireLabel").textContent=value===1?"⚠ 화재 의심 경보 발생":value===0?"● 화재 의심 경보 없음":"화재 의심 경보 · 상태 미확인";
+  $("fireDetail").textContent=value===null?"STATUS 또는 자동 보고 수신 대기":"FIRE_ALARM: "+value+" · 수신 "+new Date().toLocaleTimeString("ko-KR");
+}
 function receive(chunk){
   pending+=chunk;
   const lines=pending.split("\n"); pending=lines.pop();
   for(const raw of lines){
     const line=raw.trim(); if(!line)continue;
+    const fire=line.match(/^FIRE_ALARM\s*:\s*([01])\s*$/i);
+    if(fire){
+      const value=Number(fire[1]);
+      showFire(value);
+      log(value===1?"WARN":"RX",line);
+      continue;
+    }
     const alarm=/^\[(ALARM|WARN)\]/i.test(line);
     log(alarm?"WARN":"RX",line);
     if(alarm||/alarm|theft/i.test(line)) $("alarm").textContent="최근 보안 메시지: "+line;
@@ -100,18 +113,18 @@ async function connect(){
   try{
     candidate=await navigator.serial.requestPort();
     await candidate.open({baudRate:Number($("baud").value),dataBits:8,stopBits:1,parity:"none",flowControl:"none"});
-    port=candidate;pending="";closing=false;
+    port=candidate;pending="";closing=false;showFire(null);
     $("alarm").textContent="최근 보안 메시지: 없음";
     log("SYS","USB 연결 / "+$("baud").value+" bps");
     readTask=readLoop(candidate);
     await new Promise(resolve=>setTimeout(resolve,2500));
-    if(port===candidate&&!closing){ready=true;log("SYS","명령 전송 준비 완료");}
+    if(port===candidate&&!closing){ready=true;log("SYS","명령 전송 준비 완료");send("STATUS");}
   }catch(err){log("SYS",err.name==="NotFoundError"?"포트 선택 취소":"연결 실패: "+err.message);}
   finally{busy=false;update();}
 }
 async function disconnect(){
   if(!port||closing)return;
-  closing=true;ready=false;update();
+  closing=true;ready=false;showFire(null);update();
   const active=port;
   try{
     if(reader)await reader.cancel().catch(()=>{});

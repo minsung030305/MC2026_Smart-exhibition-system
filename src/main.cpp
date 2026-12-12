@@ -1,4 +1,3 @@
-#if 1
 //스마트 전시 시스템
 
 #include <Arduino.h>
@@ -70,6 +69,11 @@ const float TEMP_MIN = 10.0;
 const float TEMP_MAX = 30.0;
 const float HUMI_MIN = 30.0;
 const float HUMI_MAX = 70.0;
+
+// 고온 기반 화재 의심 경보 (교육용)
+const float FIRE_TEMP = 50.0;
+const float FIRE_RESET_TEMP = 40.0;
+const unsigned long ENV_BEEP_INTERVAL = 3000;
 
 
 // ==================================================
@@ -152,6 +156,10 @@ bool rotationPaused = false;
 // 환경감시 상태
 bool environmentWarning = false;
 bool dhtValid = false;
+bool fireAlarm = false;
+bool fireRestartLock = false;
+unsigned long lastDHTSuccessful = 0;
+void stopMotor();
 
 // 센서 측정값
 float distanceCm = -1;
@@ -447,6 +455,19 @@ void updateDHT() {
     dhtValid = true;
     temperature = t;
     humidity = h;
+    lastDHTSuccessful = millis();
+
+    // 고온 경보는 모드와 무관하게 발생하고 관리자 해제 전까지 유지
+    if (temperature >= FIRE_TEMP && !fireAlarm) {
+        fireAlarm = true;
+        fireRestartLock = true;
+        manualMotor = false;
+        motorInhibit = true;
+        rotationPaused = false;
+        stopMotor();
+        noTone(BUZZER_PIN);
+        Serial.println(F("[ALARM] FIRE SUSPECTED"));
+    }
 
     environmentWarning =
         temperature < TEMP_MIN ||
@@ -621,6 +642,10 @@ bool isDoorClosed() {
 
 bool canRunMotor() {
 
+    if (fireAlarm || fireRestartLock) {
+        return false;
+    }
+
     // 관리자 강제 정지
     if (motorInhibit) {
         return false;
@@ -708,7 +733,7 @@ void updateSwitch() {
         rotationPaused = true;
 
         // 보안 경고음 우선
-        if (securityState == SECURITY_NORMAL) {
+        if (!fireAlarm && securityState == SECURITY_NORMAL && !environmentWarning) {
 
             tone(BUZZER_PIN, 1000, 100);
         }
@@ -885,7 +910,7 @@ void resetApproachWarning() {
 
         securityState = SECURITY_NORMAL;
 
-        noTone(BUZZER_PIN);
+        if (!fireAlarm) noTone(BUZZER_PIN);
     }
 }
 
@@ -919,6 +944,9 @@ void activateAlarm() {
 // ==================================================
 
 void updateSecurity() {
+
+    // 고온 경보가 우선하며 기존 도난 경보는 보존
+    if (fireAlarm) return;
 
     unsigned long now = millis();
 
@@ -1081,6 +1109,15 @@ void updateNeoPixel() {
 
     lastNeoTime = now;
 
+    if (fireAlarm) {
+        if ((now / 160) % 2 == 0) {
+            setRing(255, 0, 0, 200);
+        } else {
+            setRing(0, 0, 0, 0);
+        }
+        return;
+    }
+
     // ----------------------------------------------
     // 강제개방 및 도난 의심 : 적색 점멸
     // ----------------------------------------------
@@ -1166,26 +1203,39 @@ void updateNeoPixel() {
 void updateBuzzer() {
 
     unsigned long now = millis();
+    static uint8_t previous = 0;
+    static unsigned long lastBeep = 0;
+    uint8_t priority = 0;
+    unsigned int frequency = 0, duration = 0, interval = 0;
 
-    if (securityState == SECURITY_ALARM) {
-
-        // 긴급 경고음
-        if (now - lastWarningBeep >= 300) {
-
-            lastWarningBeep = now;
-
-            tone(BUZZER_PIN, 2500, 200);
-        }
+    if (fireAlarm) {
+        priority = 4;
+        frequency = 2800; duration = 200; interval = 300;
+    } else if (securityState == SECURITY_ALARM) {
+        priority = 3;
+        frequency = 2500; duration = 300; interval = 500;
+    } else if (securityState == SECURITY_WARNING2) {
+        priority = 2;
+        frequency = 1800; duration = 250; interval = 1000;
+    } else if (securityState == SECURITY_NORMAL &&
+               dhtValid && environmentWarning) {
+        priority = 1;
+        frequency = 800; duration = 150; interval = ENV_BEEP_INTERVAL;
     }
-    else if (securityState == SECURITY_WARNING2) {
 
-        // 반복 접근 경고음
-        if (now - lastWarningBeep >= 1000) {
-
-            lastWarningBeep = now;
-
-            tone(BUZZER_PIN, 1800, 250);
+    if (priority != previous) {
+        // 1차 접근 경고음은 updateSecurity에서 이미 발생하므로 보존
+        if (priority == 0 && securityState != SECURITY_WARNING1) {
+            noTone(BUZZER_PIN);
         }
+        previous = priority;
+        if (priority != 0) {
+            tone(BUZZER_PIN, frequency, duration);
+            lastBeep = now;
+        }
+    } else if (priority != 0 && now - lastBeep >= interval) {
+        tone(BUZZER_PIN, frequency, duration);
+        lastBeep = now;
     }
 }
 
@@ -1198,7 +1248,7 @@ void updateStatusLED() {
 
     unsigned long now = millis();
 
-    if (securityState == SECURITY_ALARM ||
+    if (fireAlarm || securityState == SECURITY_ALARM ||
         securityState == SECURITY_WARNING2) {
 
         // 보안 위험 : 빠른 점멸
@@ -1343,6 +1393,9 @@ void printStatus() {
     Serial.print(F("SECURITY: "));
     Serial.println((int)securityState);
 
+    Serial.print(F("FIRE_ALARM: "));
+    Serial.println(fireAlarm);
+
     Serial.print(F("ENV_WARN: "));
 
     if (dhtValid) {
@@ -1401,7 +1454,7 @@ void printHelp() {
     Serial.println(F("BRIGHT MANUAL"));
     Serial.println(F("BRIGHT 0~255"));
 
-    Serial.println(F("RESET ALARM"));
+    Serial.println(F("ALARM OFF"));
 
     Serial.println(F("REPORT ON / REPORT OFF"));
 
@@ -1446,7 +1499,7 @@ void processCommand(char* cmd) {
 
         // 도난 경보가 유지 중이면 강제 정지 유지
         motorInhibit =
-            (securityState == SECURITY_ALARM);
+            (fireAlarm || fireRestartLock || securityState == SECURITY_ALARM);
 
         resetVisitor();
         resetApproachWarning();
@@ -1477,7 +1530,7 @@ void processCommand(char* cmd) {
         rotationPaused = false;
 
         motorInhibit =
-            (securityState == SECURITY_ALARM);
+            (fireAlarm || fireRestartLock || securityState == SECURITY_ALARM);
 
         resetVisitor();
         resetApproachWarning();
@@ -1494,7 +1547,7 @@ void processCommand(char* cmd) {
     else if (strcmp(cmd, "OPEN") == 0) {
 
         if (systemMode == MANUAL_MODE &&
-            securityState != SECURITY_ALARM) {
+            !fireAlarm && securityState != SECURITY_ALARM) {
 
             openDoor();
         }
@@ -1521,7 +1574,7 @@ void processCommand(char* cmd) {
 
     else if (strcmp(cmd, "MOTOR ON") == 0) {
 
-        if (securityState >= SECURITY_WARNING2 ||
+        if (fireAlarm || securityState >= SECURITY_WARNING2 ||
             !isDoorClosed()) {
 
             Serial.println(
@@ -1532,6 +1585,7 @@ void processCommand(char* cmd) {
         }
 
         motorInhibit = false;
+        fireRestartLock = false;
 
         if (systemMode == MANUAL_MODE) {
 
@@ -1682,39 +1736,53 @@ void processCommand(char* cmd) {
 
     else if (strcmp(cmd, "ALARM OFF") == 0) {
 
-        if (securityState != SECURITY_ALARM) {
-
+        if (!fireAlarm && securityState != SECURITY_ALARM) {
             Serial.println(F("[INFO] No active alarm"));
             return;
         }
 
-        // AUTO, MANUAL 모드 모두 경보 해제 가능
-        if (distanceCm >= WARNING_DISTANCE) {
+        // 두 경보의 해제 조건을 각각 확인
+        bool cleared = false;
 
-            securityState = SECURITY_NORMAL;
+        if (fireAlarm) {
+            if (dhtValid && temperature <= FIRE_RESET_TEMP &&
+                millis() - lastDHTSuccessful <= 3000) {
+                fireAlarm = false;
+                fireRestartLock = true;
+                cleared = true;
+                Serial.println(F("[OK] FIRE ALARM OFF"));
+            } else {
+                Serial.println(F("[DENIED] Check temperature or DHT22"));
+            }
+        }
 
-            resetApproachWarning();
+        if (securityState == SECURITY_ALARM) {
+            if (distanceCm >= WARNING_DISTANCE) {
+                securityState = SECURITY_NORMAL;
+                resetApproachWarning();
+                cleared = true;
+                Serial.println(F("[OK] SECURITY ALARM OFF"));
+            } else {
+                Serial.println(F("[DENIED] Check distance"));
+            }
+        }
+
+        if (cleared) {
             resetVisitor();
-
             manualMotor = false;
             rotationPaused = false;
-
+            // 고온 경보 이후에는 MOTOR ON 명령으로 재구동 허용
+            // 기존 도난 경보만 해제한 경우 AUTO 자동 재개 유지
+            motorInhibit = fireAlarm || fireRestartLock ||
+                           securityState == SECURITY_ALARM ||
+                           systemMode == MANUAL_MODE;
             stopMotor();
-            noTone(BUZZER_PIN);
-
-        // AUTO 모드에서는 자동 전시 재개 허용
-        // MANUAL 모드에서는 별도 MOTOR ON 명령 필요
-        motorInhibit = (systemMode == MANUAL_MODE);
-
-        Serial.println(F("[OK] ALARM OFF"));
+            if (!fireAlarm && securityState != SECURITY_ALARM) {
+                noTone(BUZZER_PIN);
+                Serial.println(F("[OK] ALARM OFF"));
+            }
+        }
     }
-    else {
-
-        Serial.println(
-            F("[DENIED] Check distance")
-        );
-    }
-}
 
     // ----------------------------------------------
     // 자동 상태 출력 ON
@@ -2008,7 +2076,7 @@ void setup() {
     );
 
     Serial.println(
-        F(" Firmware Version 1.1")
+        F(" Firmware Version 1.2")
     );
 
     Serial.println(
@@ -2033,6 +2101,7 @@ void loop() {
     // 센서 데이터 수집
     updateUltrasonic();
     updateADC();
+    updateDHT();
 
     // 전시 및 보안 상태 관리
     updateVisitor();
@@ -2050,7 +2119,6 @@ void loop() {
     // 서보 펄스 및 초음파 수신과 간섭을 줄여
     // NeoPixel 및 DHT22 통신 실행
     updateNeoPixel();
-    updateDHT();
 
     // UART 자동 상태 출력
     if (autoReport &&
@@ -2061,87 +2129,3 @@ void loop() {
         printStatus();
     }
 }
-#endif
-
-
-#if 0
-//dc모터 테스트 코드
-#include <Arduino.h>
-
-const int AIN1 = 4;
-const int PWMA = 5;
-const int AIN2 = 6;
-const int RELAY = 7;
-const int STBY = A0;
-
-const int SERVO1 = 8;
-const int SERVO2 = 9;
-
-void setup() {
-    Serial.begin(115200);
-
-    // 서보모터 제어 신호 차단
-    pinMode(SERVO1, OUTPUT);
-    pinMode(SERVO2, OUTPUT);
-
-    digitalWrite(SERVO1, LOW);
-    digitalWrite(SERVO2, LOW);
-
-    // DC 모터 초기화
-    pinMode(AIN1, OUTPUT);
-    pinMode(AIN2, OUTPUT);
-    pinMode(PWMA, OUTPUT);
-    pinMode(RELAY, OUTPUT);
-    pinMode(STBY, OUTPUT);
-
-    analogWrite(PWMA, 0);
-    digitalWrite(STBY, LOW);
-
-    // 릴레이 ON
-    digitalWrite(RELAY, HIGH);
-    delay(200);
-
-    // DC 모터 회전
-    digitalWrite(AIN1, HIGH);
-    digitalWrite(AIN2, LOW);
-    digitalWrite(STBY, HIGH);
-
-    analogWrite(PWMA, 255);
-
-    Serial.println("DC Motor ON");
-}
-
-void loop() {
-}
-#endif
-
-#if 0
-//서보 테스트 코드
-#include <Arduino.h>
-#include <Servo.h>
-
-Servo servo1;
-Servo servo2;
-
-void setup() {
-    servo1.attach(8);
-    servo2.attach(9);
-
-    servo1.write(90);
-    servo2.write(90);
-
-    delay(1000);
-}
-
-void loop() {
-    servo1.write(70);
-    servo2.write(110);
-
-    delay(2000);
-
-    servo1.write(110);
-    servo2.write(70);
-
-    delay(2000);
-}
-#endif
