@@ -654,11 +654,11 @@ HELP : 명령어 목록</pre>
 
                     <input id="colorPicker"
                            type="color"
-                           value="#ffdeac"
+                           value="#ff7828"
                            data-light>
 
                     <span id="rgbHex">
-                        #FFDEAC
+                        #FF7828
                     </span>
 
                 </div>
@@ -696,11 +696,11 @@ HELP : 명령어 목록</pre>
                            type="range"
                            min="0"
                            max="255"
-                           value="222"
+                           value="120"
                            data-light>
 
                     <output id="greenValue" for="green">
-                        222
+                        120
                     </output>
 
                 </div>
@@ -717,11 +717,11 @@ HELP : 명령어 목록</pre>
                            type="range"
                            min="0"
                            max="255"
-                           value="172"
+                           value="40"
                            data-light>
 
                     <output id="blueValue" for="blue">
-                        172
+                        40
                     </output>
 
                 </div>
@@ -902,7 +902,7 @@ let writeQueue = Promise.resolve();
 let currentMode = null;
 
 // 기본 색상 및 이전 수동 RGB 설정값
-const defaultRGB = [255, 222, 172];
+const defaultRGB = [255, 120, 40];
 
 let savedManualRGB = [...defaultRGB];
 
