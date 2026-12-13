@@ -8,7 +8,6 @@
 <title>Web Serial PC Program | Smart Exhibition System</title>
 
 <style>
-
 * {
     box-sizing: border-box;
 }
@@ -159,8 +158,6 @@ select:disabled {
     border-color: #93b8e8;
     color: #1759a5;
 }
-
-/* 관리 모드 전용 안내 */
 
 .notice {
     color: #52677b;
@@ -364,8 +361,6 @@ footer {
     overflow-wrap: anywhere;
 }
 
-/* 화면 크기에 따른 배치 */
-
 @media (max-width: 650px) {
 
     main {
@@ -384,22 +379,18 @@ footer {
     .connection span {
         margin-left: 0;
     }
-
 }
 
 </style>
 </head>
 
 <body>
-
 <main>
 
     <!-- 프로그램 제목 -->
 
     <header>
-
         <div>
-
             <div class="eyebrow">
                 ARDUINO UNO R3 / USB UART
             </div>
@@ -409,9 +400,7 @@ footer {
             <small>
                 Smart Exhibition System · Web Serial PC Program
             </small>
-
         </div>
-
     </header>
 
 
@@ -449,7 +438,6 @@ footer {
 
     <div class="grid">
 
-
         <!-- 운영 모드 -->
 
         <section class="panel">
@@ -467,8 +455,6 @@ footer {
                 </button>
 
             </div>
-
-            <!-- 현재 운영 모드 표시 -->
 
             <p id="modeStatus"
                data-mode="unknown"
@@ -557,9 +543,7 @@ footer {
             </div>
 
             <p class="alert" id="alarm" role="status">
-
                 최근 보안 메시지: 없음
-
             </p>
 
             <small>
@@ -596,15 +580,10 @@ footer {
             </div>
 
             <p>
-
                 <small>
                     센서값 및 장치 상태는 아래 수신 로그에 표시됩니다.
                 </small>
-
             </p>
-
-
-            <!-- 명령 목록 표시 영역 -->
 
             <div id="helpList" hidden>
 
@@ -613,7 +592,7 @@ MANUAL : 관리 모드
 
 OPEN : 문 열기
 CLOSE : 문 닫기
-※ PC 문 개폐 버튼은 관리 모드 전용
+※ 문 개폐는 관리 모드 전용
 
 MOTOR ON : 회전판 시작
 MOTOR OFF : 회전판 정지
@@ -648,7 +627,6 @@ HELP : 명령어 목록</pre>
         <h2>NeoPixel RGB 조명 제어</h2>
 
         <div class="light-grid">
-
 
             <!-- 색상 제어 -->
 
@@ -686,7 +664,7 @@ HELP : 명령어 목록</pre>
                 </div>
 
 
-                <!-- Red 슬라이더 -->
+                <!-- Red -->
 
                 <div class="range-row">
 
@@ -707,7 +685,7 @@ HELP : 명령어 목록</pre>
                 </div>
 
 
-                <!-- Green 슬라이더 -->
+                <!-- Green -->
 
                 <div class="range-row">
 
@@ -728,7 +706,7 @@ HELP : 명령어 목록</pre>
                 </div>
 
 
-                <!-- Blue 슬라이더 -->
+                <!-- Blue -->
 
                 <div class="range-row">
 
@@ -778,11 +756,7 @@ HELP : 명령어 목록</pre>
                 </div>
 
                 <p id="brightnessModeInfo" role="status">
-
-                    <small>
-                        밝기 모드 미확인
-                    </small>
-
+                    <small>밝기 모드 미확인</small>
                 </p>
 
                 <div class="range-row">
@@ -826,12 +800,10 @@ HELP : 명령어 목록</pre>
                 </button>
 
                 <p>
-
                     <small>
                         자동 밝기: 조도센서 기반 /
                         수동 밝기: 0~255
                     </small>
-
                 </p>
 
             </div>
@@ -839,12 +811,10 @@ HELP : 명령어 목록</pre>
         </div>
 
         <p>
-
             <small>
                 실제 조명 상태는 아두이노의 응답과
                 경보 우선순위에 따릅니다.
             </small>
-
         </p>
 
     </section>
@@ -889,10 +859,7 @@ HELP : 명령어 목록</pre>
 
         </form>
 
-        <p id="commandError"
-           role="alert"
-           hidden>
-        </p>
+        <p id="commandError" role="alert" hidden></p>
 
         <small>
             명령 오류는 입력 안내 및 송수신 로그에 표시됩니다.
@@ -934,6 +901,11 @@ let writeQueue = Promise.resolve();
 // 현재 운영 모드
 let currentMode = null;
 
+// 기본 색상 및 이전 수동 RGB 설정값
+const defaultRGB = [255, 222, 172];
+
+let savedManualRGB = [...defaultRGB];
+
 // 밝기 제어 상태
 let brightnessMode = null;
 let lastCDS = null;
@@ -962,7 +934,6 @@ function log(kind, message) {
     $("log").append(line);
 
     // 로그 최대 1500줄 유지
-
     while ($("log").children.length > 1500) {
 
         $("log").firstChild.remove();
@@ -1018,12 +989,10 @@ function update() {
         busy || !!port;
 
 
-    // USB 연결 여부에 따라 제어 버튼 활성화
+    // USB 연결 여부에 따른 버튼 활성화
 
     document.querySelectorAll(
-
         "[data-cmd],[data-light],#command,#send"
-
     ).forEach(el => {
 
         el.disabled = !ready || closing;
@@ -1034,9 +1003,7 @@ function update() {
     // 문 개폐 버튼은 관리 모드에서만 활성화
 
     document.querySelectorAll(
-
         '[data-cmd="OPEN"],[data-cmd="CLOSE"]'
-
     ).forEach(el => {
 
         el.disabled =
@@ -1047,7 +1014,7 @@ function update() {
     });
 
 
-    // 현재 USB 연결 상태 표시
+    // USB 연결 상태 표시
 
     $("state").textContent =
         ready ? "● 연결됨" :
@@ -1078,7 +1045,6 @@ function showFire(value) {
         "● 화재 의심 경보 없음" :
 
         "화재 의심 경보 · 상태 미확인";
-
 
     $("fireDetail").textContent =
 
@@ -1144,13 +1110,11 @@ function receive(chunk) {
 
 
         // ------------------------------------------
-        // 화재 의심 경보 상태 수신
+        // 화재 의심 경보 수신
         // ------------------------------------------
 
         const fire = line.match(
-
             /^FIRE_ALARM\s*:\s*([01])\s*$/i
-
         );
 
         if (fire) {
@@ -1173,11 +1137,21 @@ function receive(chunk) {
         // 기본 색상 복귀 성공 응답
         // ------------------------------------------
 
-        if (
-            /^\[OK\] DEFAULT COLOR$/i.test(line)
-        ) {
+        if (/^\[OK\] DEFAULT COLOR$/i.test(line)) {
 
             syncDefaultColor();
+
+        }
+
+
+        // ------------------------------------------
+        // 수동 색상 복귀 성공 응답
+        // 이전에 저장한 RGB 설정값 복원
+        // ------------------------------------------
+
+        if (/^\[OK\] MANUAL COLOR$/i.test(line)) {
+
+            syncManualColor();
 
         }
 
@@ -1187,9 +1161,7 @@ function receive(chunk) {
         // ------------------------------------------
 
         const cds = line.match(
-
             /^CDS\s*:\s*(\d+)$/i
-
         );
 
         if (cds && Number(cds[1]) <= 1023) {
@@ -1210,9 +1182,7 @@ function receive(chunk) {
         // ------------------------------------------
 
         const mode = line.match(
-
             /^BRIGHT_MODE\s*:\s*(AUTO|MANUAL)$/i
-
         );
 
         if (mode) {
@@ -1228,14 +1198,11 @@ function receive(chunk) {
         // 자동 밝기 복귀 성공 응답
         // ------------------------------------------
 
-        if (
-            /^\[OK\] AUTO BRIGHTNESS$/i.test(line)
-        ) {
+        if (/^\[OK\] AUTO BRIGHTNESS$/i.test(line)) {
 
             setBrightnessMode("AUTO");
 
             // 현재 조도값 다시 조회
-
             send("STATUS");
 
         }
@@ -1246,10 +1213,8 @@ function receive(chunk) {
         // ------------------------------------------
 
         if (
-
             /^\[OK\] (MANUAL BRIGHTNESS|BRIGHTNESS UPDATED)$/i
             .test(line)
-
         ) {
 
             setBrightnessMode("MANUAL");
@@ -1262,69 +1227,45 @@ function receive(chunk) {
         // ------------------------------------------
 
         const rejected =
-
             /^\[(ERROR|DENIED)\]/i.test(line);
 
-
         const alarm =
-
             /^\[(?:ALARM|WARN(?:ING)?(?: \d+)?)\]/i
             .test(line);
 
-
         log(
-
             rejected || alarm ? "WARN" : "RX",
-
             line
-
         );
-
-
-        // 아두이노 오류 응답 표시
 
         if (rejected) {
 
             showCommandError(
-
                 "아두이노 응답: " + line
-
             );
 
         }
 
-
-        // 최근 경보 메시지 표시
-
         if (
-
             alarm ||
-
             (!rejected && /alarm|theft/i.test(line))
-
         ) {
 
             $("alarm").textContent =
-
                 "최근 보안 메시지: " + line;
 
         }
 
     }
 
-
     // 비정상적으로 긴 수신 데이터 처리
-
     if (pending.length > 65536) {
 
         pending = "";
 
         log(
-
             "SYS",
-
             "종료 문자 없는 데이터 폐기"
-
         );
 
     }
@@ -1347,7 +1288,6 @@ async function readLoop(active) {
         while (!closing) {
 
             const { value, done } =
-
                 await reader.read();
 
             if (done) {
@@ -1359,19 +1299,13 @@ async function readLoop(active) {
             if (value) {
 
                 receive(
-
                     decoder.decode(
-
                         value,
-
                         { stream: true }
-
                     )
-
                 );
 
             }
-
         }
 
         receive(decoder.decode());
@@ -1381,11 +1315,8 @@ async function readLoop(active) {
         if (!closing) {
 
             log(
-
                 "SYS",
-
                 "수신 오류: " + err.message
-
             );
 
         }
@@ -1395,7 +1326,6 @@ async function readLoop(active) {
         if (reader) {
 
             reader.releaseLock();
-
             reader = null;
 
         }
@@ -1431,14 +1361,8 @@ async function connect() {
 
     try {
 
-        // 사용자에게 시리얼 포트 선택 요청
-
         candidate =
-
             await navigator.serial.requestPort();
-
-
-        // UART 통신 설정
 
         await candidate.open({
 
@@ -1472,20 +1396,14 @@ async function connect() {
         resetBrightnessStatus();
 
         $("alarm").textContent =
-
             "최근 보안 메시지: 없음";
 
 
         log(
-
             "SYS",
-
             "USB 연결 / " +
-
             $("baud").value +
-
             " bps"
-
         );
 
 
@@ -1497,9 +1415,7 @@ async function connect() {
         // Arduino Uno 초기화 대기
 
         await new Promise(
-
             resolve => setTimeout(resolve, 2500)
-
         );
 
 
@@ -1509,9 +1425,7 @@ async function connect() {
 
             log("SYS", "명령 전송 준비 완료");
 
-
             // 연결 직후 현재 상태 조회
-
             send("STATUS");
 
         }
@@ -1519,15 +1433,10 @@ async function connect() {
     } catch (err) {
 
         log(
-
             "SYS",
-
             err.name === "NotFoundError" ?
-
             "포트 선택 취소" :
-
             "연결 실패: " + err.message
-
         );
 
     } finally {
@@ -1592,11 +1501,8 @@ async function disconnect() {
     } catch (err) {
 
         log(
-
             "SYS",
-
             "연결 해제: " + err.message
-
         );
 
     } finally {
@@ -1665,43 +1571,29 @@ function validateCommand(raw) {
     });
 
 
-    // ------------------------------------------
     // 비정상 문자 입력 차단
-    // ------------------------------------------
 
     if (
-
         typeof raw !== "string" ||
-
         /[^\x20-\x7e]/.test(raw)
-
     ) {
 
         return fail(
-
             "영문 ASCII 한 줄 명령만 입력하세요."
-
         );
 
     }
 
 
-    // ------------------------------------------
     // 공백 정리 및 대문자 변환
-    // ------------------------------------------
 
     const command = raw
-
         .replace(/^ +| +$/g, "")
-
         .replace(/ +/g, " ")
-
         .toUpperCase();
 
 
-    // ------------------------------------------
     // 빈 명령어 차단
-    // ------------------------------------------
 
     if (!command) {
 
@@ -1710,31 +1602,22 @@ function validateCommand(raw) {
     }
 
 
-    // ------------------------------------------
     // UART 수신 버퍼 크기 검사
-    // ------------------------------------------
 
     const buffered = raw
-
         .replace(/^ +/, "")
-
         .replace(/ +/g, " ");
-
 
     if (buffered.length > 63) {
 
         return fail(
-
             "명령어는 공백 정리 후 최대 63자입니다."
-
         );
 
     }
 
 
-    // ------------------------------------------
     // 고정 명령어 확인
-    // ------------------------------------------
 
     if (fixedCommands.has(command)) {
 
@@ -1749,26 +1632,18 @@ function validateCommand(raw) {
     }
 
 
-    // ------------------------------------------
     // RGB 및 밝기 명령어 검사
-    // ------------------------------------------
 
     const [name, ...args] = command.split(" ");
-
 
     if (name === "RGB" || name === "BRIGHT") {
 
         const count =
-
             name === "RGB" ? 3 : 1;
 
-
         const usage =
-
             name === "RGB" ?
-
             "RGB r g b" :
-
             "BRIGHT 0~255";
 
 
@@ -1777,9 +1652,7 @@ function validateCommand(raw) {
         if (args.length !== count) {
 
             return fail(
-
                 "사용법: " + usage
-
             );
 
         }
@@ -1788,15 +1661,11 @@ function validateCommand(raw) {
         // 음수 입력 검사
 
         if (
-
             args.some(v => /^-\d+$/.test(v))
-
         ) {
 
             return fail(
-
                 name + " 값은 0~255입니다."
-
             );
 
         }
@@ -1805,15 +1674,11 @@ function validateCommand(raw) {
         // 정수 여부 검사
 
         if (
-
             args.some(v => !/^\d+$/.test(v))
-
         ) {
 
             return fail(
-
                 "정수만 입력하세요. 사용법: " + usage
-
             );
 
         }
@@ -1822,15 +1687,11 @@ function validateCommand(raw) {
         // 255 초과 검사
 
         if (
-
             args.some(v => Number(v) > 255)
-
         ) {
 
             return fail(
-
                 name + " 값은 0~255입니다."
-
             );
 
         }
@@ -1846,14 +1707,10 @@ function validateCommand(raw) {
     }
 
 
-    // ------------------------------------------
     // 존재하지 않는 명령어 처리
-    // ------------------------------------------
 
     return fail(
-
         "알 수 없는 명령어입니다. HELP로 명령 목록을 확인하세요."
-
     );
 
 }
@@ -1888,11 +1745,8 @@ function send(raw) {
         showCommandError(result.error);
 
         log(
-
             "WARN",
-
             "전송 차단: " + result.error
-
         );
 
         return false;
@@ -1905,17 +1759,12 @@ function send(raw) {
     if (!ready || !port || closing) {
 
         showCommandError(
-
             "USB 연결 후 명령을 전송하세요."
-
         );
 
         log(
-
             "WARN",
-
             "전송 차단: USB 연결 안 됨"
-
         );
 
         return false;
@@ -1934,25 +1783,18 @@ function send(raw) {
     writeQueue = writeQueue.then(async () => {
 
         if (
-
             !ready ||
-
             closing ||
-
             port !== active
-
         ) {
 
             throw new Error(
-
                 "USB 연결이 해제되었습니다."
-
             );
 
         }
 
         const writer =
-
             active.writable.getWriter();
 
         try {
@@ -1960,9 +1802,7 @@ function send(raw) {
             // ASCII 명령어 + LF 종료 문자
 
             await writer.write(
-
                 encoder.encode(command + "\n")
-
             );
 
             log("TX", command);
@@ -1976,7 +1816,6 @@ function send(raw) {
     }).catch(err => {
 
         const message =
-
             "전송 실패: " + err.message;
 
         showCommandError(message);
@@ -2004,13 +1843,10 @@ const channels = [
 
 ];
 
-
 function rgbValues() {
 
     return channels.map(
-
         id => Number($(id).value)
-
     );
 
 }
@@ -2027,7 +1863,6 @@ function resetBrightnessStatus() {
     lastCDS = null;
 
     $("brightnessModeInfo").textContent =
-
         "밝기 모드 미확인";
 
 }
@@ -2042,7 +1877,6 @@ function syncAutoBrightness() {
     if (lastCDS === null) {
 
         $("brightnessModeInfo").textContent =
-
             "자동 밝기 · 조도 데이터 수신 대기";
 
         return;
@@ -2050,22 +1884,17 @@ function syncAutoBrightness() {
     }
 
 
-    // Arduino 자동 밝기 계산식:
-    //
+    // Arduino 자동 밝기 계산식
     // map(CDS, 0, 1023, 160, 30)
     //
     // 실제 아두이노는 필터링된 조도값을 사용하므로
     // PC에서 표시하는 값은 추정값이다.
 
     $("brightness").value =
-
         160 + Math.trunc(lastCDS * (-130) / 1023);
 
-
     $("brightnessModeInfo").textContent =
-
         "자동 밝기 · 조도 기반 추정값";
-
 
     updateLighting();
 
@@ -2080,13 +1909,11 @@ function setBrightnessMode(mode) {
 
     if (mode === "AUTO") {
 
-
         // 이전 수동 밝기값 저장
 
         if (brightnessMode !== "AUTO") {
 
             savedManualBrightness =
-
                 Number($("brightness").value);
 
         }
@@ -2097,13 +1924,11 @@ function setBrightnessMode(mode) {
 
     } else {
 
-
         // 수동 밝기 복귀 시 이전 설정값 복원
 
         if (brightnessMode === "AUTO") {
 
             $("brightness").value =
-
                 savedManualBrightness;
 
         }
@@ -2111,9 +1936,7 @@ function setBrightnessMode(mode) {
         brightnessMode = "MANUAL";
 
         $("brightnessModeInfo").textContent =
-
             "수동 밝기";
-
 
         updateLighting();
 
@@ -2128,19 +1951,8 @@ function setBrightnessMode(mode) {
 
 function syncDefaultColor() {
 
-
-    // 기본 Warm White RGB
-
-    const defaultRGB = [
-
-        255,
-
-        222,
-
-        172
-
-    ];
-
+    // 기본 Warm White RGB 표시
+    // 이전 수동 RGB 설정값은 변경하지 않음
 
     channels.forEach((id, i) => {
 
@@ -2148,6 +1960,24 @@ function syncDefaultColor() {
 
     });
 
+    updateLighting();
+
+}
+
+
+// ==================================================
+// 19. 수동 색상 인터페이스 동기화
+// ==================================================
+
+function syncManualColor() {
+
+    // 이전에 저장한 수동 RGB 설정값 복원
+
+    channels.forEach((id, i) => {
+
+        $(id).value = savedManualRGB[i];
+
+    });
 
     updateLighting();
 
@@ -2155,7 +1985,7 @@ function syncDefaultColor() {
 
 
 // ==================================================
-// 19. RGB 및 밝기 인터페이스 갱신
+// 20. RGB 및 밝기 인터페이스 갱신
 // ==================================================
 
 function updateLighting() {
@@ -2163,9 +1993,7 @@ function updateLighting() {
     const rgb = rgbValues();
 
 
-    // ------------------------------------------
     // RGB 슬라이더 수치 갱신
-    // ------------------------------------------
 
     channels.forEach((id, i) => {
 
@@ -2174,9 +2002,7 @@ function updateLighting() {
     });
 
 
-    // ------------------------------------------
     // RGB 값을 HEX 색상 코드로 변환
-    // ------------------------------------------
 
     const hex = "#" + rgb.map(
 
@@ -2184,29 +2010,21 @@ function updateLighting() {
 
     ).join("");
 
-
     $("colorPicker").value = hex;
 
     $("rgbHex").textContent = hex.toUpperCase();
 
 
-    // ------------------------------------------
     // 밝기 슬라이더 수치 표시
-    // ------------------------------------------
 
     const brightness =
-
         Number($("brightness").value);
 
-
     $("brightnessValue").textContent =
-
         brightness;
 
 
-    // ------------------------------------------
     // RGB 및 밝기 미리보기
-    // ------------------------------------------
 
     $("swatch").style.backgroundColor =
 
@@ -2224,21 +2042,17 @@ function updateLighting() {
 
 
 // ==================================================
-// 20. RGB 및 밝기 슬라이더 이벤트
+// 21. RGB 및 밝기 슬라이더 이벤트
 // ==================================================
 
 channels.forEach(id => {
 
     $(id).addEventListener(
-
         "input",
-
         updateLighting
-
     );
 
 });
-
 
 $("brightness").addEventListener(
 
@@ -2250,24 +2064,20 @@ $("brightness").addEventListener(
 
 
 // ==================================================
-// 21. 색상 선택기 이벤트
+// 22. 색상 선택기 이벤트
 // ==================================================
 
 $("colorPicker").addEventListener("input", () => {
 
     const hex = $("colorPicker").value;
 
-
     channels.forEach((id, i) => {
 
         $(id).value = parseInt(
 
             hex.slice(
-
                 1 + i * 2,
-
                 3 + i * 2
-
             ),
 
             16
@@ -2276,41 +2086,43 @@ $("colorPicker").addEventListener("input", () => {
 
     });
 
-
     updateLighting();
 
 });
 
 
 // ==================================================
-// 22. RGB 적용 버튼
+// 23. RGB 적용 버튼
 // ==================================================
 
 $("applyRGB").addEventListener("click", () => {
 
-    send(
+    const rgb = rgbValues();
 
-        "RGB " +
+    if (send("RGB " + rgb.join(" "))) {
 
-        rgbValues().join(" ")
+        // 수동 RGB 설정값 저장
+        // 기본 색상으로 변경해도 이 값은 유지됨
 
-    );
+        savedManualRGB = [...rgb];
+
+    }
 
 });
 
 
 // ==================================================
-// 23. 밝기 적용 버튼
+// 24. 밝기 적용 버튼
 // ==================================================
 
 $("applyBrightness").addEventListener("click", () => {
 
     const value =
-
         Number($("brightness").value);
 
-
     if (send("BRIGHT " + value)) {
+
+        // 이전 수동 밝기값 저장
 
         savedManualBrightness = value;
 
@@ -2318,12 +2130,11 @@ $("applyBrightness").addEventListener("click", () => {
 
 });
 
-
 updateLighting();
 
 
 // ==================================================
-// 24. 명령 목록 버튼
+// 25. 명령 목록 버튼
 // ==================================================
 
 $("helpButton").addEventListener("click", () => {
@@ -2347,7 +2158,7 @@ $("helpButton").addEventListener("click", () => {
     );
 
 
-    // USB 연결 상태라면 실제 HELP 명령어도 전송
+    // 연결 상태라면 실제 HELP 명령어도 전송
 
     if (!list.hidden && ready && port && !closing) {
 
@@ -2359,7 +2170,7 @@ $("helpButton").addEventListener("click", () => {
 
 
 // ==================================================
-// 25. 버튼 이벤트 등록
+// 26. 버튼 이벤트 등록
 // ==================================================
 
 $("connect").addEventListener(
@@ -2369,7 +2180,6 @@ $("connect").addEventListener(
     connect
 
 );
-
 
 $("disconnect").addEventListener(
 
@@ -2419,7 +2229,6 @@ $("commandForm").addEventListener("submit", event => {
 
     event.preventDefault();
 
-
     if (send($("command").value)) {
 
         $("command").value = "";
@@ -2430,7 +2239,7 @@ $("commandForm").addEventListener("submit", event => {
 
 
 // ==================================================
-// 26. Web Serial API 지원 여부 확인
+// 27. Web Serial API 지원 여부 확인
 // ==================================================
 
 if ("serial" in navigator) {
@@ -2442,11 +2251,8 @@ if ("serial" in navigator) {
         event => {
 
             if (
-
                 event.target === port ||
-
                 event.port === port
-
             ) {
 
                 disconnect();
@@ -2462,14 +2268,13 @@ if ("serial" in navigator) {
     $("support").hidden = false;
 
     $("support").textContent =
-
         "Web Serial 사용 불가: Chrome 또는 Edge에서 파일을 열거나 localhost/HTTPS 환경을 사용하세요.";
 
 }
 
 
 // ==================================================
-// 27. 프로그램 초기화
+// 28. 프로그램 초기화
 // ==================================================
 
 update();
@@ -2486,5 +2291,3 @@ log(
 
 </body>
 </html>
-
-

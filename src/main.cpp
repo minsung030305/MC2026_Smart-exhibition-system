@@ -52,8 +52,8 @@ const uint8_t RELAY_OFF = LOW;
 const float DETECT_DISTANCE  = 40.0;
 const float WARNING_DISTANCE = 10.0;
 
-const unsigned long DETECT_TIME  = 2000;
-const unsigned long ABSENT_TIME  = 3000;
+const unsigned long DETECT_TIME  = 1500;
+const unsigned long ABSENT_TIME  = 2000;
 const unsigned long WARNING_TIME = 3000;
 
 const unsigned long ULTRASONIC_INTERVAL = 100;
@@ -184,8 +184,8 @@ bool manualColor = false;
 bool manualBrightness = false;
 
 uint8_t redValue   = 255;
-uint8_t greenValue = 222;
-uint8_t blueValue  = 172;
+uint8_t greenValue = 120;
+uint8_t blueValue  = 40;
 
 uint8_t brightnessValue = 100;
 
@@ -1176,8 +1176,8 @@ void updateNeoPixel() {
 
         // 기본 Warm White
         r = 255;
-        g = 208;
-        b = 144;    
+        g = 120;
+        b = 40;    
     }
 
     if (manualBrightness) {
@@ -1189,7 +1189,7 @@ void updateNeoPixel() {
         // 주변이 어두울수록 밝게 조명
         // 필터링된 조도 ADC 사용
         brightness = map(
-            filteredLight, 0, 1023, 160, 30
+            filteredLight, 0, 1023, 220, 60
         );
     }
 
