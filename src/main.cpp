@@ -1176,8 +1176,8 @@ void updateNeoPixel() {
 
         // 기본 Warm White
         r = 255;
-        g = 222;
-        b = 172;
+        g = 208;
+        b = 144;    
     }
 
     if (manualBrightness) {
@@ -1583,7 +1583,16 @@ void processCommand(char* cmd) {
 
     else if (strcmp(cmd, "CLOSE") == 0) {
 
-        closeDoor();
+        if (systemMode == MANUAL_MODE) {
+
+            closeDoor();
+        }
+        else {
+
+            Serial.println(
+                F("[DENIED] MANUAL mode required")
+            );
+        }
     }
 
     // ----------------------------------------------
