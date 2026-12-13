@@ -81,13 +81,14 @@ const unsigned long ENV_BEEP_INTERVAL = 3000;
 // ==================================================
 
 // 실제 장착 상태에 맞게 각도 보정
-const int SERVO1_CLOSE = 20;
-const int SERVO1_OPEN  = 100;
+const int SERVO1_CLOSE = 26;
+const int SERVO1_OPEN  = 82;
 
-const int SERVO2_CLOSE = 160;
-const int SERVO2_OPEN  = 80;
+const int SERVO2_CLOSE = 156;
+const int SERVO2_OPEN  = 100;
 
-const unsigned long SERVO_INTERVAL = 20;
+const unsigned long SERVO_OPEN_INTERVAL  = 20;
+const unsigned long SERVO_CLOSE_INTERVAL = 25;
 const unsigned long DOOR_SETTLE_TIME = 300;
 
 // 문 위치 명령값 : 0~100%
@@ -766,22 +767,22 @@ void setDoorPosition(int position) {
 
     position = constrain(position, 0, 100);
 
-    // 서로 반대 방향으로 움직이는 두 서보모터
-    int angle1 = map(
+    int pulse1 = map(
         position, 0, 100,
-        SERVO1_CLOSE, SERVO1_OPEN
+        map(SERVO1_CLOSE, 0, 180, 544, 2400),
+        map(SERVO1_OPEN,  0, 180, 544, 2400)
     );
 
-    int angle2 = map(
+    int pulse2 = map(
         position, 0, 100,
-        SERVO2_CLOSE, SERVO2_OPEN
+        map(SERVO2_CLOSE, 0, 180, 544, 2400),
+        map(SERVO2_OPEN,  0, 180, 544, 2400)
     );
 
-    // 두 서보 목표값을 함께 갱신
     ATOMIC_BLOCK(ATOMIC_RESTORESTATE) {
 
-        servo1.write(angle1);
-        servo2.write(angle2);
+        servo1.writeMicroseconds(pulse1);
+        servo2.writeMicroseconds(pulse2);
     }
 }
 
@@ -871,8 +872,12 @@ void updateDoor() {
     if (doorPosition == doorTarget) {
         return;
     }
+    unsigned long interval =
+        (doorPosition < doorTarget)
+        ? SERVO_OPEN_INTERVAL
+        : SERVO_CLOSE_INTERVAL;
 
-    if (now - lastServoTime < SERVO_INTERVAL) {
+    if (now - lastServoTime < interval) {
         return;
     }
 
