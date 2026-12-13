@@ -53,7 +53,7 @@ const float DETECT_DISTANCE  = 40.0;
 const float WARNING_DISTANCE = 10.0;
 
 const unsigned long DETECT_TIME  = 2000;
-const unsigned long ABSENT_TIME  = 4000;
+const unsigned long ABSENT_TIME  = 3000;
 const unsigned long WARNING_TIME = 3000;
 
 const unsigned long ULTRASONIC_INTERVAL = 100;
