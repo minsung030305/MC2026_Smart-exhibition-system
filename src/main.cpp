@@ -1179,10 +1179,20 @@ void updateNeoPixel() {
     }
     else {
 
-        // 기본 Warm White
-        r = 255;
-        g = 120;
-        b = 40;    
+        if (systemMode == MANUAL_MODE) {
+
+            // 관리 모드: 백색
+            r = 255;
+            g = 255;
+            b = 255;
+        }
+        else {
+
+            // 자동 모드: 따뜻한 전구색
+            r = 255;
+            g = 120;
+            b = 40;
+        }  
     }
 
     if (manualBrightness) {
