@@ -49,8 +49,8 @@ const uint8_t RELAY_OFF = LOW;
 // 2. 동작 기준
 // ==================================================
 
-const float DETECT_DISTANCE  = 50.0;
-const float WARNING_DISTANCE = 10.0;
+const float DETECT_DISTANCE  = 60.0;
+const float WARNING_DISTANCE = 20.0;
 
 const unsigned long DETECT_TIME  = 1500;
 const unsigned long ABSENT_TIME  = 2000;
