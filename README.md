@@ -1,7 +1,8 @@
 ﻿# MC2026_Smart-exhibition-system
 
  
-## <스마트 전시 시스템>
+'''
+<스마트 전시 시스템>
 
 마이크로컨트롤러응용 개인 프로젝트
 
@@ -48,3 +49,5 @@ REPORT ON	2초마다 상태 출력
 REPORT OFF	자동 상태 출력 중단
 STATUS		현재 상태 1회 출력
 HELP			명령어 목록 출력
+
+'''
