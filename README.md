@@ -34,7 +34,7 @@ LED 1개 - 회전판 구동 상태 표시
 #명령어		기능
 AUTO		자동 전시 모드
 MANUAL		수동관리 모드
-OPEN	  문 열기
+OPEN	      문 열기
 CLOSE		문 닫기
 MOTOR ON	모터 구동 허용
 MOTOR OFF	모터 강제 정지
@@ -48,5 +48,5 @@ ALARM OFF	도난 의심 경보 해제
 REPORT ON	2초마다 상태 출력
 REPORT OFF	자동 상태 출력 중단
 STATUS		현재 상태 1회 출력
-HELP		 명령어 목록 출력
+HELP		명령어 목록 출력
 ```
